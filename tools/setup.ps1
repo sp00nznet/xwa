@@ -131,11 +131,16 @@ if (-not (Test-Path (Join-Path $T 'lift\lift32.py'))) {
   if (-not (Ask "  Download it now (git, about 20 MB)?")) { Fail "pcrecomp is required at $Toolkit." }
   Run "Cloning pcrecomp" @('git', 'clone', '--depth', '1', 'https://github.com/sp00nznet/pcrecomp', $Toolkit)
 }
-# What this build needs from the toolkit (all on main), each found by a file.
-$need = @(@('the native32 runtime', 'runtime\native32\native32.c'),
-          @('the SteamStub remover', 'tools\drm\steamstub.py'),
-          @('the catalog', 'tools\disasm\disasm32.py'))
-function Missing { @($need | Where-Object { -not (Test-Path (Join-Path $Toolkit $_[1])) } | ForEach-Object { $_[0] }) }
+# What this build needs from the toolkit (all on main), each found by a file
+# and, where an older checkout has the file without it, by a line it adds.
+# steamstub.py's V3_COPY_LOOP came with the 3.x forms these Steam builds use
+# (pcrecomp#207).
+$need = @(@('the native32 runtime', 'runtime\native32\native32.c', ''),
+          @('the SteamStub remover for these Steam builds', 'tools\drm\steamstub.py', 'V3_COPY_LOOP'),
+          @('the catalog', 'tools\disasm\disasm32.py', ''))
+function Missing { @($need | Where-Object {
+  $f = Join-Path $Toolkit $_[1]
+  -not ((Test-Path $f) -and (-not $_[2] -or (Select-String -Path $f -Pattern $_[2] -SimpleMatch -Quiet))) } | ForEach-Object { $_[0] }) }
 $missing = Missing
 if ($missing -and (Test-Path (Join-Path $Toolkit '.git')) -and (Ask "  Your pcrecomp is missing $($missing -join ', '). Update it now (git pull)?")) {
   Run "Updating pcrecomp" @('git', '-C', $Toolkit, 'pull', '--ff-only')
