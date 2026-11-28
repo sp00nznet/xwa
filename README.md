@@ -1,61 +1,125 @@
-# X-Wing Alliance recomp
+# Star Wars: X-Wing Alliance — Static Recompilation
 
-A static recompilation of **Star Wars: X-Wing Alliance** (the Steam edition,
-v2.02) to a native 32-bit Windows program, on the host and remaster of the
-[X-Wing vs TIE Fighter recomp](https://github.com/sp00nznet/xvt-recomp)
-(itself from the X-Wing and TIE Fighter recomps). The game's x86 code is
-lifted to C by [pcrecomp](https://github.com/sp00nznet/pcrecomp) and runs on
-its native32 runtime.
+Static recompilation of **Star Wars: X-Wing Alliance** (Totally Games /
+LucasArts, 1999) from the Steam edition's executable, v2.02, to native C: a
+32-bit Windows program running the game's own code, recompiled, with no
+emulator. It runs on the host and remaster of the
+[X-Wing vs TIE Fighter recomp](https://github.com/sp00nznet/xvt-recomp),
+itself from the [X-Wing](https://github.com/sp00nznet/xwing-recomp) and
+[TIE Fighter](https://github.com/sp00nznet/tiefighter-recomp) recomps; XWA
+does not have the remaster's options yet.
 
-You supply your own copy of the game. Nothing from it is in this repo.
+Built on the [pcrecomp](https://github.com/sp00nznet/pcrecomp) toolchain: the
+game's x86 code is lifted to C by pcrecomp and runs on its `native32` runtime,
+following its house style.
 
-## Status
+![Campaign mission 1 in flight: the YT-1300 cockpit and HUD, drawn by the recompiled game](docs/screenshots/flight.png)
 
-Lifted clean (7811 functions, 0 errors). Boots, plays the intro movies, and
-goes through the concourse, mission overview and briefing into flight. Campaign
-mission 1 flies in 3D at 800x600, 32-bit, with the full cockpit and HUD, sound
-effects and voice. Music plays when it is on in the game's sound options.
+## The X-Wing Alliance Upgrade build
 
-Campaign mission 1 plays to victory under a test script (tools/mission1.keys)
-with the host's autopilot.
-
-Multiplayer runs on the host's own DirectPlay (TCP 47700; XWA makes DirectPlay
-through COM, which the host answers): two machines host and join a TCP/IP
-skirmish and fly it together (netlab scenarios/xwa/lan.sh).
-
-Not yet: the remaster options.
-
-**X-Wing Alliance Upgrade.** A second build, `xwaurecomp.exe`, runs the
-community [XWA Upgrade](https://www.xwaupgrade.com/) 2025 on the recomp: its
-hook DLLs, its D3D11 renderer, its HD art and ship models. It gets through
-pilot creation, the HD family room and the briefing into flight: mission 1
-launches and flies with XWAU's cockpit, HUD and models. How it
+A second build, `xwaurecomp.exe`, runs the community
+[X-Wing Alliance Upgrade](https://www.xwaupgrade.com/) (XWAU) 2025 on the
+recomp: its hook DLLs, its Direct3D 11 renderer, its HD art and ship models.
+It gets through pilot creation, the HD family room and the briefing into
+flight: mission 1 launches and flies with XWAU's cockpit, HUD and models.
+None of XWAU is in this repository; you download it from its authors. How it
 works and how to set it up: [docs/xwau.md](docs/xwau.md).
 
-![XWAU flight](docs/screenshots/xwau-flight.png)
+![XWAU in flight: the YT-1300 cockpit and XWAU's HUD](docs/screenshots/xwau-flight.png)
 
-![Intro](docs/screenshots/intro.png)
-![Main menu](docs/screenshots/menu.png)
-![Flight](docs/screenshots/flight.png)
-![Multiplayer, host](docs/screenshots/mp-host.png)
-![Multiplayer, joiner](docs/screenshots/mp-joiner.png)
+## Getting Started
 
-## Step by step
+You need **your own copy**: the Steam edition of *Star Wars: X-Wing
+Alliance* (v2.02), the folder `Star Wars X-Wing Alliance`. Nothing from the
+game is in this repository or downloaded for you; everything is built on your
+machine from your copy.
+
+### Step by step
+
+You need Python 3 with `capstone` and `pefile`
+(`py -3 -m pip install capstone pefile`), Visual Studio 2022 (any edition, or
+the Build Tools) with the C++ x86 tools, a [pcrecomp](https://github.com/sp00nznet/pcrecomp)
+checkout beside this folder (`..\pcrecomp`, or set `PCRECOMP`), and
+[Steamless](https://github.com/atom0s/Steamless).
 
 1. Copy the Steam folder `Star Wars X-Wing Alliance` into `game/`.
-2. Unwrap the SteamStub DRM with [Steamless](https://github.com/atom0s/Steamless):
+2. Unwrap the SteamStub DRM with Steamless:
    ```
    Steamless.CLI.exe game\xwingalliance.exe
    move game\xwingalliance.exe.unpacked.exe work\xwa.exe
    ```
-3. Catalogue and lift it:
+3. Catalog and lift it (expected: `errors 0`):
    ```
    py -3 ..\pcrecomp\tools\disasm\disasm32.py work\xwa.exe -o work\functions.json
    py -3 run_lift.py --all
    ```
-4. Build: `build.cmd` (Visual Studio 2022, x86 tools).
+4. Build: `build.cmd`.
 5. Run: `build\xwarecomp.exe --run`
+
+### Key scripts
+
+`--keys` drives the game from a script: keys, clicks, the stick, waits, and an
+autopilot that steers at a target. `tools/mission1.keys` flies campaign
+mission 1 (Aeron's Lesson) from the intro to victory:
+
+    build\xwarecomp.exe --run --keys "<contents of mission1.keys>"
+
+The steps are listed in [tools/README.md](tools/README.md).
+
+### The X-Wing Alliance Upgrade build
+
+It needs the plain build working first and a separate copy of the game to
+install XWAU onto; the steps (baking the hooks, the lift against pcrecomp's
+`xwau/code-sites` branch, the build) are in [docs/xwau.md](docs/xwau.md).
+
+## Status
+
+**No release yet, in progress.** The game lifts clean, boots, plays the intro
+movies, and goes through the concourse, mission overview and briefing into
+flight. Campaign mission 1 plays to victory under a test script, and two
+machines fly a LAN skirmish together.
+
+| Stage | State |
+|---|---|
+| Version recompiled | the Steam edition, v2.02 (`xwingalliance.exe`, SteamStub removed with Steamless) |
+| Lift | 7,811 functions, 0 errors; pcrecomp `disasm32` catalog |
+| Intro movies, concourse, mission overview, briefing | work |
+| Flight | campaign mission 1 flies in 3D at 800x600, 32-bit, with the full cockpit and HUD |
+| Sound | effects and voice; music plays when it is on in the game's sound options |
+| Campaign mission 1 | plays to victory under a test script (`tools/mission1.keys`) with the host's autopilot |
+| Multiplayer | the host's own DirectPlay (TCP 47700; XWA makes DirectPlay through COM, which the host answers): two machines host and join a TCP/IP skirmish and fly it together (netlab `scenarios/xwa/lan.sh`) |
+| Remaster options | not yet |
+| X-Wing Alliance Upgrade build (`xwaurecomp.exe`) | pilot creation, the HD family room and the briefing work; mission 1 launches and flies with XWAU's cockpit, HUD and models ([docs/xwau.md](docs/xwau.md)) |
+
+[ROADMAP.md](ROADMAP.md) lists what comes next.
+
+## Screenshots
+
+Recorded from the recompiled game:
+
+| | |
+|---|---|
+| ![Intro](docs/screenshots/intro.png) | ![Main menu](docs/screenshots/menu.png) |
+| ![Multiplayer, host](docs/screenshots/mp-host.png) | ![Multiplayer, joiner](docs/screenshots/mp-joiner.png) |
+
+The X-Wing Alliance Upgrade build:
+
+| | |
+|---|---|
+| ![XWAU family room](docs/screenshots/xwau-familyroom.png) | ![Briefing, with XWAU's YT-1300](docs/screenshots/xwau-briefing.png) |
+| ![Flight: XWAU's cargo canisters and station](docs/screenshots/xwau-cargo.png) | |
+
+## Documentation
+
+- [docs/xwau.md](docs/xwau.md): the X-Wing Alliance Upgrade build: how XWAU's hooks run on recompiled code, setting it up, debug switches
+- [tools/README.md](tools/README.md): the key scripts, the mission 1 script and the autopilot
+- [ROADMAP.md](ROADMAP.md), [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## License
 
-MIT for the code here (LICENSE); the game is © Lucasfilm / LucasArts / Totally Games.
+MIT for this repository's own code ([LICENSE](LICENSE)). Star Wars: X-Wing
+Alliance is © Lucasfilm / LucasArts / Totally Games; none of its files, and
+nothing generated from them, is in this repository ([NOTICE](NOTICE)). The
+X-Wing Alliance Upgrade, its hooks and its renderer belong to the XWAU team
+and Jérémy Ansel; the XWAU build loads them from your install and does not
+include them.
