@@ -1,0 +1,18 @@
+{
+  "title": "X-Wing Alliance",
+  "repo": "sp00nznet/xwa",
+  "accent": "#c0392b",
+  "note": {
+    "windows": "Point it at your Steam copy (the folder holding XWINGALLIANCE.EXE). The first build takes 15 to 30 minutes and about 2 GB. Python and the Visual Studio Build Tools are installed if they are missing; the Build Tools are about 3 GB and add 15 to 30 minutes, and Windows asks for permission once."
+  },
+  "game": {
+    "name": "Star Wars: X-Wing Alliance (Steam)",
+    "files": ["XWINGALLIANCE.EXE"],
+    "steam": "Star Wars X-Wing Alliance"
+  },
+  "sources": [{ "repo": "sp00nznet/pcrecomp", "ref": "main", "dir": "pcrecomp" }],
+  "setup": {
+    "windows": ["cmd", "/c", "Setup.cmd", "-Yes", "-GameDir", "{game}"]
+  },
+  "play": "* (recomp).cmd"
+}

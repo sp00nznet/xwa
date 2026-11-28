@@ -34,20 +34,53 @@ Alliance* (v2.02), the folder `Star Wars X-Wing Alliance`. Nothing from the
 game is in this repository or downloaded for you; everything is built on your
 machine from your copy.
 
+### The installer (easiest)
+
+1. Download `XWA-Recomp-Installer-windows-x64.exe`: from the
+   [releases](https://github.com/sp00nznet/xwa/releases) once there is one, until then from the newest run
+   of the [installer workflow](https://github.com/sp00nznet/xwa/actions/workflows/installer.yml) (signed
+   in to GitHub, under **Artifacts**).
+2. Open it. It finds your game in Steam, or you point it at the folder.
+3. Press **Build my recomp**, and when it's done, **Play**.
+
+The first build takes 20 to 40 minutes and about 3 GB; it installs what it
+needs (Python, and Visual Studio's Build Tools, asking Windows for permission
+once). The installer isn't signed yet: SmartScreen asks first (**More info**,
+then **Run anyway**).
+
+### The setup script
+
+1. Download this repository (the green **Code** button, then **Download ZIP**)
+   and unzip it somewhere with 3 GB free.
+2. Double-click **`Setup.cmd`**.
+3. Play with `X-Wing Alliance (recomp)` in that folder.
+
+The script asks before installing anything, finds the game in Steam
+(`Setup.cmd -GameDir <folder>` names it; `-Yes` answers yes to everything),
+copies it into `game\`, removes the SteamStub DRM from your copy, catalogs, lifts and builds it,
+and makes the shortcut. A rerun skips finished steps; if it stops, it says why
+in one sentence, and the details are in `setup.log`.
+
 ### Step by step
 
-You need Python 3 with `capstone` and `pefile`
-(`py -3 -m pip install capstone pefile`), Visual Studio 2022 (any edition, or
-the Build Tools) with the C++ x86 tools, a [pcrecomp](https://github.com/sp00nznet/pcrecomp)
-checkout beside this folder (`..\pcrecomp`, or set `PCRECOMP`), and
-[Steamless](https://github.com/atom0s/Steamless).
+You need:
+
+- Visual Studio 2022 (any edition, or the Build Tools) with the C++ x86 tools;
+  CMake and Ninja come with them;
+- Python 3.10 or later with `pefile`, `capstone` and `cryptography`
+  (`py -3 -m pip install pefile capstone cryptography`);
+- [pcrecomp](https://github.com/sp00nznet/pcrecomp), cloned beside this
+  folder (`..\pcrecomp`).
 
 1. Copy the Steam folder `Star Wars X-Wing Alliance` into `game/`.
-2. Unwrap the SteamStub DRM with Steamless:
+2. Remove the SteamStub DRM with pcrecomp's `steamstub.py`, which decrypts the
+   code with the key the stub carries (statically: nothing is run):
    ```
-   Steamless.CLI.exe game\xwingalliance.exe
-   move game\xwingalliance.exe.unpacked.exe work\xwa.exe
+   mkdir work
+   py -3 ..\pcrecomp\tools\drm\steamstub.py game\xwingalliance.exe work\xwa.exe
    ```
+   It prints the stub it found (`SteamStub 3.x: app ...`) and
+   `wrote work\xwa.exe`.
 3. Catalog and lift it (expected: `errors 0`):
    ```
    py -3 ..\pcrecomp\tools\disasm\disasm32.py work\xwa.exe -o work\functions.json
@@ -55,6 +88,11 @@ checkout beside this folder (`..\pcrecomp`, or set `PCRECOMP`), and
    ```
 4. Build: `build.cmd`.
 5. Run: `build\xwarecomp.exe --run`
+
+Usual trip-ups: `py` is the Python launcher; if only `python` answers, use
+that. The Microsoft Store's `python` alias opens the Store instead of running
+Python (turn it off in Settings, Apps, Advanced app settings, App execution
+aliases). A new install changes PATH only in a new window.
 
 ### Key scripts
 
@@ -81,7 +119,7 @@ machines fly a LAN skirmish together.
 
 | Stage | State |
 |---|---|
-| Version recompiled | the Steam edition, v2.02 (`xwingalliance.exe`, SteamStub removed with Steamless) |
+| Version recompiled | the Steam edition, v2.02 (`xwingalliance.exe`, SteamStub removed by pcrecomp's `steamstub.py`) |
 | Lift | 7,811 functions, 0 errors; pcrecomp `disasm32` catalog |
 | Intro movies, concourse, mission overview, briefing | work |
 | Flight | campaign mission 1 flies in 3D at 800x600, 32-bit, with the full cockpit and HUD |

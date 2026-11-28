@@ -2,7 +2,7 @@
 """X-Wing Alliance lift driver: xwa.exe -> src/recomp/gen/.
 
 xwa.exe is X-Wing Alliance (XWINGALLIANCE.EXE, Steam; base 0x00400000), unwrapped from
-its SteamStub by Steamless and catalogued by disasm32 into work/functions.json.
+its SteamStub by pcrecomp's tools/drm/steamstub.py and catalogued by disasm32 into work/functions.json.
 The driver is X-Wing vs TIE Fighter's (xvt-recomp).
 
     py -3 run_lift.py --all
@@ -36,7 +36,7 @@ STATS = os.path.join(_HERE, 'work', 'lift_stats.json')
 # addresses: it would crash in the game, so it is refused (README).
 MODULES = [
     (os.path.join(_HERE, 'work', 'xwa.exe'), os.path.join(_HERE, 'work', 'functions.json'),
-     0x3765a9b7, 'XWINGALLIANCE.EXE from Steam, unwrapped by Steamless'),
+     0x3765a9b7, 'XWINGALLIANCE.EXE from Steam, unwrapped by pcrecomp tools/drm/steamstub.py'),
 ]
 
 # Entries the catalog does not find (seed_from_log.py from runs).

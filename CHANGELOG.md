@@ -7,6 +7,12 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `Setup.cmd` (`tools/setup.ps1`): from a download to a build in one
+  double-click. It checks the tools and asks before installing any, copies the
+  game from Steam into `game\`, removes the SteamStub DRM, catalogs, lifts and
+  builds, and leaves `X-Wing Alliance (recomp)`. A rerun skips finished steps.
+- `launcher/launcher.json` and an installer workflow for recomp-launcher, run
+  on pushes to main and on `v*` tags.
 - X-Wing Alliance (Steam, v2.02) on the X-Wing vs TIE Fighter recomp's host:
   lifted clean, boots, plays the intro movies, reaches the main menu.
 - Flight: 32-bit display modes in the software DirectDraw, Direct3D and GPU
@@ -29,6 +35,8 @@ All notable changes to this project are documented here. The format follows
 - `docs/xwau.md`, `NOTICE`, screenshots.
 
 ### Changed
+- The SteamStub DRM is removed with pcrecomp's `tools/drm/steamstub.py`
+  instead of Steamless, so nothing outside the toolkit is needed.
 - README in the house order (Getting Started, Status, Screenshots,
   Documentation, License); `CHANGELOG.md`, `ROADMAP.md` and `CONTRIBUTING.md`
   added.
