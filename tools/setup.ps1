@@ -78,7 +78,7 @@ function Run($what, [string[]]$cmd) {
 if ($env:RECOMP_LAUNCHER -ne '1') { Clear-Host }
 Say "$($Title): static recompilation setup" 'White'
 Say "You need your own Steam copy of the game (see the README) and about 3 GB free."
-Say "Cataloging, lifting and building take 20 to 40 minutes, once."
+Say "Cataloging, lifting and building take about an hour, once (79 minutes on an 8-thread machine, tools included)."
 
 # ---------------------------------------------------------------- tools
 Step 1 "Checking the tools"

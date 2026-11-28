@@ -43,10 +43,11 @@ machine from your copy.
 2. Open it. It finds your game in Steam, or you point it at the folder.
 3. Press **Build my recomp**, and when it's done, **Play**.
 
-The first build takes 20 to 40 minutes and about 3 GB; it installs what it
-needs (Python, and Visual Studio's Build Tools, asking Windows for permission
-once). The installer isn't signed yet: SmartScreen asks first (**More info**,
-then **Run anyway**).
+The first build takes about an hour and leaves about 2 GB: 79 minutes on a
+clean Windows VM with 8 threads, which includes installing what it needs
+(Python, and Visual Studio's Build Tools, about 3 GB more; Windows asks for
+permission once). The installer isn't signed yet: SmartScreen asks first
+(**More info**, then **Run anyway**).
 
 ### The setup script
 
