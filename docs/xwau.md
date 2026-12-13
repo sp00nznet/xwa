@@ -78,8 +78,8 @@ The same lift as the plain build, plus:
   every button's hit test uses, is one) is also lifted as a function of its
   own, and the hook call tail-calls it.
 
-This needs lifter and runtime changes, on the pcrecomp branch
-[`xwau/code-sites`](https://github.com/sp00nznet/pcrecomp/tree/xwau/code-sites).
+This needs lifter and runtime changes, which are on pcrecomp `main` since
+[#192](https://github.com/sp00nznet/pcrecomp/pull/192).
 
 **3. Run the hooks for real** (`src/runtime/host.c`, built with `XWA_HOOKS=1`).
 At startup the host loads every `hook_*.dll` itself and applies their patches
@@ -133,10 +133,8 @@ overwrites a lot of files.
    ```
    Run it from the game folder: some hooks are .NET and look for their
    assemblies next to the running exe. Expect `210 patches applied, 0 skipped`.
-5. **Lift it**, against the pcrecomp branch:
+5. **Lift it**, against pcrecomp `main`:
    ```
-   git -C ..\pcrecomp worktree add ..\pcrecomp-xwau xwau/code-sites
-   set PCRECOMP=..\pcrecomp-xwau
    py -3 run_lift.py --all --exe work\xwau.exe --out src\recomp\gen_xwau --roots 0x5A8B20,0x5A8B30
    ```
 6. **Build** in its own folder (the first build takes a while):

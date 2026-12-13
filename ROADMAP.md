@@ -9,10 +9,6 @@
   an opcode back and forth, and a baked exe can only hold one of the two
   states ([docs/xwau.md](docs/xwau.md), "Code the hooks rewrite").
 
-## Later
-- **The XWAU lift on pcrecomp `main`**: its lifter and runtime changes are on
-  the pcrecomp branch `xwau/code-sites`.
-
 ## Out of scope
 - Shipping X-Wing Alliance's files or anything generated from them (the
   unwrapped or baked executables, lifted C, catalogs, disassembly, symbol

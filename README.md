@@ -113,7 +113,7 @@ The steps are listed in [tools/README.md](tools/README.md).
 
 It needs the plain build working first and a separate copy of the game to
 install XWAU onto; the steps (baking the hooks, the lift against pcrecomp's
-`xwau/code-sites` branch, the build) are in [docs/xwau.md](docs/xwau.md).
+`main`, the build) are in [docs/xwau.md](docs/xwau.md).
 
 ## Status
 
