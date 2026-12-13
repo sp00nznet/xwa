@@ -590,6 +590,9 @@ static void png_save(const char* path, const uint32_t* px, int w, int h) {
 /* One window's own picture (PrintWindow, so never the desktop around it), as
  * a .png: the shot when another renderer draws the game (XWA_HOOKS). */
 void gpu_window_shot(HWND wnd, const char* path) {
+    /* Never under --headless: on the hidden desktop this reads the physical
+     * screen (the user's own windows). */
+    if (getenv("NATIVE32_HEADLESS")) { printf("[gpu] window shots are off under --headless\n"); return; }
     RECT rc;
     CoInitializeEx(NULL, COINIT_MULTITHREADED);   /* WIC, on whichever thread asks */
     if (!wnd || !GetClientRect(wnd, &rc) || rc.right <= 0 || rc.bottom <= 0) {
