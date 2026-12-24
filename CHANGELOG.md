@@ -42,5 +42,9 @@ All notable changes to this project are documented here. The format follows
   added.
 
 ### Fixed
+- softdd: text and pictures the game draws with GDI on an 8-bit surface get
+  the current palette. The surface kept the colors it was made with, often
+  from before the palette was set. Found by
+  [@CodaLilitari](https://github.com/CodaLilitari) (sp00nznet/swgb-recomp#8).
 - Stale scripted keys are dropped.
 - Textures: a new surface no longer matches a freed one's cached picture.
