@@ -49,9 +49,10 @@ All notable changes to this project are documented here. The format follows
 - The game no longer thinks every key is held down on a PC that has been up
   for 25 to 50 days. The options menu closed by itself there.
 - XWAU build: XWAU's renderer now draws ships, lasers, HUD text and backdrops
-  itself, as it does in the original game. It patches the game for that only
-  in a process named XWingAlliance.exe; `hookbake` bakes those patches and the
-  host answers to that name. Rebake and relift to get it.
+  itself: cockpit lights glow and HUD text is clean. It patches the game for
+  that only in a process named XWingAlliance.exe; `hookbake` bakes those
+  patches and the host answers to that name. Rebake and relift to get it.
+  Found while checking VR for [@ivan-ef](https://github.com/ivan-ef) (#1).
 - softdd: text and pictures the game draws with GDI on an 8-bit surface get
   the current palette. The surface kept the colors it was made with, often
   from before the palette was set. Found by
