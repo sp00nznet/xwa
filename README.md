@@ -125,7 +125,7 @@ machines fly a LAN skirmish together.
 | Stage | State |
 |---|---|
 | Version recompiled | the Steam edition, v2.02 (`xwingalliance.exe`, SteamStub removed by pcrecomp's `steamstub.py`) |
-| Lift | 10,106 functions, 0 errors; pcrecomp `disasm32` catalog |
+| Lift | 10,108 functions, 0 errors; pcrecomp `disasm32` catalog |
 | Intro movies, concourse, mission overview, briefing | work |
 | Flight | campaign mission 1 flies in 3D at 800x600, 32-bit, with the full cockpit and HUD |
 | Sound | effects and voice; music plays when it is on in the game's sound options |
