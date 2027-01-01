@@ -134,9 +134,9 @@ machines fly a LAN skirmish together.
 | Remaster options | not yet |
 | X-Wing Alliance Upgrade build (`xwaurecomp.exe`) | pilot creation, the HD family room and the briefing work; mission 1 launches and flies with XWAU's cockpit, HUD and models ([docs/xwau.md](docs/xwau.md)) |
 
-**Known issue:** launching a mission crashes with "3D Hardware" off in Video
-Options, which is how a game folder without a `config.cfg` starts. Turn it on
-before you fly.
+A first run starts with "3D Hardware" on. The original starts with it off. If
+you turn it off in Video Options, missions fly, but the HUD text and some
+cockpit panels are drawn striped.
 
 [ROADMAP.md](ROADMAP.md) lists what comes next.
 

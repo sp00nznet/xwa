@@ -1,8 +1,8 @@
 # Roadmap
 
 ## Next
-- **Software 3D**: launching a mission with "3D Hardware" off crashes; the
-  game writes to a surface that is already gone.
+- **Software 3D**: with "3D Hardware" off, the HUD text and some cockpit
+  panels are drawn striped in the 32-bit flight mode.
 - **The remaster options**: XWA runs on the X-Wing vs TIE Fighter recomp's
   host and remaster, but does not have the remaster's options yet.
 - **XWAU build**: the briefing's craft name is sometimes printed one letter
