@@ -9,11 +9,16 @@
  * "from"/"to" hex strings. A patch whose bytes match neither "from" nor "to"
  * is reported and skipped, as the loader would refuse it.
  *
+ * The upgrade's renderer (ddraw.dll) patches the code too, straight from its
+ * DllMain, in a process named XWingAlliance.exe: it is loaded here under that
+ * name and what it wrote is baked the same way.
+ *
  * The exe is mapped at 0x400000 first: some hooks read the game's memory
  * while they load. Build 32-bit with a base clear of the image:
  *   cl /nologo /O1 hookbake.c /link /BASE:0x60000000 /DYNAMICBASE:NO /STACK:0x40000
  */
 #include <windows.h>
+#include <winternl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -76,6 +81,59 @@ static void map_image(void) {
         memcpy(base + s->VirtualAddress, g_exe + s->PointerToRawData, min(s->SizeOfRawData, s->Misc.VirtualSize));
 }
 
+/* GetModuleFileName(NULL) answers from the loader's list of modules. */
+static void name_process(const char* exe) {
+    typedef struct { LIST_ENTRY load, memory, init; void *base, *entry; ULONG size; UNICODE_STRING full, name; } module_t;
+    static WCHAR w[MAX_PATH];
+    module_t* m = CONTAINING_RECORD(((PEB*)__readfsdword(0x30))->Ldr->InMemoryOrderModuleList.Flink, module_t, memory);
+    MultiByteToWideChar(CP_ACP, 0, exe, -1, w, MAX_PATH);
+    m->full.Buffer = w;
+    m->full.Length = (USHORT)(wcslen(w) * 2), m->full.MaximumLength = m->full.Length + 2;
+}
+
+enum { CODE = 0x401000, CODE_END = 0x5A9000 };
+static unsigned char g_live[CODE_END - CODE];   /* bytes of dwords the lifted code reads live: never baked from the log */
+
+/* Is the dword at `a` an operand the renderer aimed at itself (`fx`), in an
+ * instruction that was there before: an address, or a call's distance to one? */
+static int aimed(const unsigned char* now, const unsigned char* was, unsigned a, HMODULE fx) {
+    unsigned lo = (unsigned)(uintptr_t)fx;
+    unsigned size = ((IMAGE_NT_HEADERS*)((char*)fx + ((IMAGE_DOS_HEADER*)fx)->e_lfanew))->OptionalHeader.SizeOfImage;
+    unsigned v = *(unsigned*)(now + a);
+    return v - lo < size || (now[a - 1] == 0xE8 && was[a - 1] == 0xE8 && CODE + a + 4 + v - lo < size);
+}
+
+/* Bake what the renderer writes into the mapped code as it loads. A dword it
+ * changed holds an address inside the renderer: each alignment is listed as a
+ * live site (the lifter uses those that are an operand). An operand alone keeps
+ * the game's own value: the renderer writes its address when the game runs, and
+ * leaves some alone (0x478E44 in VR), where this process's would be a wild call.
+ * Returns the bytes changed. */
+static int bake_renderer(const char* game, int* nptr) {
+    static unsigned char was[CODE_END - CODE];
+    const unsigned char* now = (const unsigned char*)CODE;
+    char exe[MAX_PATH];
+    int n = 0, taken = 0;
+    memcpy(was, now, sizeof was);
+    snprintf(exe, sizeof exe, "%s\\XWINGALLIANCE.EXE", game);
+    name_process(exe);
+    if (!LoadLibraryA("ddraw.dll")) { printf("ddraw.dll does not load (%lu)\n", GetLastError()); return 0; }
+    HMODULE fx = GetModuleHandleA("ddraw_effects.dll");
+    for (unsigned a = 1; fx && a + 4 <= sizeof was; a++)
+        if (memcmp(now + a, was + a, 4) && aimed(now, was, a, fx)) memset(g_live + a, 1, 4);
+    for (unsigned i = 0; i < sizeof was; i++) {
+        if (now[i] == was[i]) continue;
+        unsigned char* p = at((int)(CODE + i - 0x400C00), 1);
+        if (!p) continue;
+        if (*p != was[i] && *p != now[i]) taken++;
+        if (!g_live[i]) *p = now[i];
+        n++;
+        for (int k = 3; k >= 0 && g_ptrs; k--) fprintf(g_ptrs, "0x%06X\n", CODE + i - k), ++*nptr;
+    }
+    if (taken) printf("ddraw.dll: %d bytes a hook had patched differently\n", taken);
+    return n;
+}
+
 int main(int argc, char** argv) {
     if (argc != 4 && argc != 5) { printf("usage: hookbake <game dir> <exe in> <exe out> [live sites]\n"); return 2; }
     char sites_full[MAX_PATH] = "";
@@ -95,6 +153,7 @@ int main(int argc, char** argv) {
         GetExitCodeProcess(pi.hProcess, &code);
         return (int)code;
     }
+    setvbuf(stdout, NULL, _IONBF, 0);   /* a hook that hangs or dies here still leaves its name */
     FILE* f = fopen(argv[2], "rb");
     if (!f) { printf("cannot read %s\n", argv[2]); return 1; }
     fseek(f, 0, SEEK_END); g_size = ftell(f); fseek(f, 0, SEEK_SET);
@@ -160,18 +219,21 @@ int main(int argc, char** argv) {
         printf("%-28s %d patches\n", fd.cFileName, n);
         applied += n;
     }
+    char game[MAX_PATH]; GetCurrentDirectoryA(MAX_PATH, game);
+    int drawn = bake_renderer(game, &nptr);
+    printf("%-28s %d bytes of code\n", "ddraw.dll", drawn);
     /* What the hooks wrote into the code while the game ran (host.c code_watch,
      * hook_codewrites.log): a jump made unconditional, an instruction removed.
-     * Bytes inside a dword the lifter reads live (tools/hook_codewrites.txt)
+     * Bytes inside a dword the lifter reads live (tools/hook_codewrites.txt, the
+     * renderer's operands)
      * are left alone: those hold heap and DLL addresses that change per run. */
     int baked = 0;
     FILE* log = fopen("hook_codewrites.log", "r");
     char line[512];
-    static unsigned char live[0x1A8000];
     FILE* sites = fopen(g_sites, "r");
     while (sites && fgets(line, sizeof line, sites))
         if (line[0] == '0') for (unsigned a = strtoul(line, NULL, 16), k = 0; k < 4; k++)
-            if (a + k >= 0x401000 && a + k < 0x5A9000) live[a + k - 0x401000] = 1;
+            if (a + k >= CODE && a + k < CODE_END) g_live[a + k - CODE] = 1;
     if (sites) fclose(sites);
     while (log && fgets(line, sizeof line, log)) {
         char* sp = strchr(line, ' ');
@@ -179,7 +241,7 @@ int main(int argc, char** argv) {
         unsigned a = strtoul(line, NULL, 16);
         for (char* h = sp + 1; isxdigit((unsigned char)h[0]) && isxdigit((unsigned char)h[1]); h += 2, a++) {
             char b[3] = { h[0], h[1], 0 };
-            unsigned char* p = a >= 0x401000 && a < 0x5A9000 && !live[a - 0x401000] ? at((int)(a - 0x400C00), 1) : NULL;
+            unsigned char* p = a >= CODE && a < CODE_END && !g_live[a - CODE] ? at((int)(a - 0x400C00), 1) : NULL;
             if (p) *p = (unsigned char)strtoul(b, NULL, 16), baked++;
         }
     }
@@ -190,5 +252,7 @@ int main(int argc, char** argv) {
     if (!f) { printf("cannot write %s\n", out); return 1; }
     fwrite(g_exe, 1, g_size, f); fclose(f);
     printf("%d patches applied, %d skipped -> %s\n", applied, bad, out);
-    return bad != 0;
+    if (!drawn) printf("the renderer patched nothing: its own drawing of ships and HUD would stay off\n");
+    TerminateProcess(GetCurrentProcess(), bad != 0 || !drawn);   /* not through the DLLs' exit code: their threads run */
+    return 1;
 }

@@ -125,7 +125,7 @@ machines fly a LAN skirmish together.
 | Stage | State |
 |---|---|
 | Version recompiled | the Steam edition, v2.02 (`xwingalliance.exe`, SteamStub removed by pcrecomp's `steamstub.py`) |
-| Lift | 7,811 functions, 0 errors; pcrecomp `disasm32` catalog |
+| Lift | 10,108 functions, 0 errors; pcrecomp `disasm32` catalog |
 | Intro movies, concourse, mission overview, briefing | work |
 | Flight | campaign mission 1 flies in 3D at 800x600, 32-bit, with the full cockpit and HUD |
 | Sound | effects and voice; music plays when it is on in the game's sound options |
@@ -133,6 +133,10 @@ machines fly a LAN skirmish together.
 | Multiplayer | the host's own DirectPlay (TCP 47700; XWA makes DirectPlay through COM, which the host answers): two machines host and join a TCP/IP skirmish and fly it together (netlab `scenarios/xwa/lan.sh`) |
 | Remaster options | not yet |
 | X-Wing Alliance Upgrade build (`xwaurecomp.exe`) | pilot creation, the HD family room and the briefing work; mission 1 launches and flies with XWAU's cockpit, HUD and models ([docs/xwau.md](docs/xwau.md)) |
+
+A first run starts with "3D Hardware" on. The original starts with it off. If
+you turn it off in Video Options, missions fly, but the HUD text and some
+cockpit panels are drawn striped.
 
 [ROADMAP.md](ROADMAP.md) lists what comes next.
 

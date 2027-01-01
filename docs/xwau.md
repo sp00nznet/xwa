@@ -65,6 +65,14 @@ lists come out alongside it:
   dwords in `tools/hook_codewrites.txt` (34 constants and targets the hooks
   set at run time, which are always read live).
 
+`hookbake` also loads XWAU's `ddraw.dll`. As it starts, that renderer patches
+about 200 bytes of the game's code so that it draws ships, lasers, the HUD
+text and the backdrops itself, but only in a process named
+`XWingAlliance.exe`. The baker and the host both go by that name for it. Where
+it only points a call at itself, the exe keeps the game's own target and the
+lifted code reads it live: the renderer leaves some calls alone, depending on
+`ddraw.cfg` and on VR.
+
 **2. Lift it** (`run_lift.py --exe work/xwau.exe --out src/recomp/gen_xwau`).
 The same lift as the plain build, plus:
 
@@ -93,8 +101,8 @@ every label said "No text".
 **Hooks calling the game.** The hooks call game functions by address, and in
 a recompiled game every such call faults into the lifted code. That cost one
 exception per vertex in flight (about half a frame a second). At startup the
-host rewrites each hook DLL's direct calls into game functions (`call rel32`,
-and `mov reg, imm32` + `call reg`) to go through a small thunk instead
+host rewrites each hook DLL's direct calls into game functions
+(`mov reg, imm32` + `call reg`) to go through a small thunk instead
 (`native32_direct_calls`): flight runs about 17 times faster. The hooks are
 also told the game window is in front when a test script drives it, since
 `hook_windowed` drops the mouse otherwise.
@@ -131,8 +139,11 @@ overwrites a lot of files.
    cd <xwau game>
    hookbake.exe <xwau game> <xwau game>\XWINGALLIANCE.EXE <repo>\work\xwau.exe <repo>\tools\hook_codewrites.txt
    ```
+   Bake with VR off (`VR_Mode = None` in `VRParams.cfg`): the build then runs
+   with VR on or off.
    Run it from the game folder: some hooks are .NET and look for their
-   assemblies next to the running exe. Expect `210 patches applied, 0 skipped`.
+   assemblies next to the running exe. Expect about 200 bytes of code for `ddraw.dll`
+   and `210 patches applied, 0 skipped`.
 5. **Lift it**, against pcrecomp `main`:
    ```
    py -3 run_lift.py --all --exe work\xwau.exe --out src\recomp\gen_xwau --roots 0x5A8B20,0x5A8B30
@@ -151,7 +162,8 @@ overwrites a lot of files.
    ```
 
 If you change XWAU's hooks (`Hooks.ini` options that add or remove patches,
-a new hook DLL, an XWAU update), redo steps 4 to 6.
+a new hook DLL, an XWAU update) or the renderer options in `ddraw.cfg`, redo
+steps 4 to 6.
 
 ## Debug switches
 

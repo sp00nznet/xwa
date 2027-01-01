@@ -98,64 +98,19 @@ void settings_menu(HWND w, int x, int y) {
     settings_save();
 }
 
-/* The game keeps its display mode in prefs.cfg (byte 0x1B: 0 320x200, 1 640x480x8,
- * 2 640x480x16, 3 3D hardware) but never writes a changed one back: the mode
- * is set there before the game reads it. */
-/* One "key value" line of XvT's Config.cfg (text, one setting a line). */
-static void cfg_set(char* t, size_t cap, const char* key, const char* val) {
-    size_t kl = strlen(key);
-    for (char* l = t; *l; ) {
-        char* e = strchr(l, '\n');
-        size_t len = e ? (size_t)(e - l + 1) : strlen(l);
-        if (!strncmp(l, key, kl) && l[kl] == ' ') {
-            char line[128];
-            _snprintf(line, sizeof line, "%s %s\r\n", key, val);
-            size_t nl2 = strlen(line), rest = strlen(l + len);
-            if (strlen(t) - len + nl2 + 1 > cap) return;
-            memmove(l + nl2, l + len, rest + 1);
-            memcpy(l, line, nl2);
-            return;
-        }
-        l += len;
-    }
-}
-
-/* XvT: the 3D hardware mode is "use_3d_hardware1" (single player) and
- * "use_3d_hardware2" (multiplayer) in Config.cfg, and the card in video.cfg (a
- * DirectDraw device GUID the launcher writes; softdd answers any). Balance of
- * Power keeps the same in BalanceOfPower\config2.cfg and Video.cfg. */
-static void apply_cfg(const char* path) {
-    HANDLE f = CreateFileA(path, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
-    if (f == INVALID_HANDLE_VALUE) return;
-    static char t[16384];
-    DWORD n = 0;
-    if (ReadFile(f, t, sizeof t - 256, &n, NULL)) {
-        t[n] = 0;
-        const char* v = g_hw3d ? "1" : "0";
-        cfg_set(t, sizeof t, "use_3d_hardware1", v);
-        cfg_set(t, sizeof t, "use_3d_hardware2", v);
-        cfg_set(t, sizeof t, "bilinear1", v);
-        cfg_set(t, sizeof t, "bilinear2", v);
-        SetFilePointer(f, 0, NULL, FILE_BEGIN);
-        WriteFile(f, t, (DWORD)strlen(t), &n, NULL);
-        SetEndOfFile(f);
-    }
-    CloseHandle(f);
-}
-
-static void write_video_cfg(const char* path) {
-    static const GUID dev = { 0x3dd1c0de, 0x0000, 0x4000, { 0x80, 0, 0, 0, 0, 0, 0, 0x01 } };
-    if (GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES) return;
-    HANDLE f = CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_NEW, 0, NULL);
+/* The game keeps "3D Hardware" in config.cfg (text, one setting a line) and
+ * without that file starts with it off, unless the display is called "voodoo" or
+ * "3dfx". The original launcher adds the same two lines (single player,
+ * multiplayer), with 0. Here the 3D hardware mode always works, so a first run
+ * gets 1; the game writes the rest itself. A config.cfg that is there is left alone. */
+void settings_apply_prefs(void) {
+    static const char first[] = "use_3d_hardware1 1\r\nuse_3d_hardware2 1\r\n";
+    HANDLE f = CreateFileA("config.cfg", GENERIC_WRITE, 0, NULL, CREATE_NEW, 0, NULL);
     if (f == INVALID_HANDLE_VALUE) return;
     DWORD n;
-    WriteFile(f, &dev, sizeof dev, &n, NULL);
+    WriteFile(f, first, sizeof first - 1, &n, NULL);
     CloseHandle(f);
-}
-
-void settings_apply_prefs(void) {
-    /* XWA: its 3D and display settings are not known yet (XvT's were Config.cfg). */
-    (void)apply_cfg; (void)write_video_cfg;
+    fprintf(stderr, "[host] first run: config.cfg made, 3D Hardware on\n");
 }
 
 int settings_key(HWND w, UINT vk, int alt) {

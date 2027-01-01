@@ -16,6 +16,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define COBJMACROS
 #include <windows.h>
+#include <winternl.h>
 #include <mmsystem.h>
 #include <mmdeviceapi.h>
 #include <audiopolicy.h>
@@ -465,13 +466,39 @@ static void shim_joyGetPosEx(void) {
 /* The XWA Upgrade's hooks talk to its own renderer (the game folder's
  * ddraw.dll, Effects or Golden) through private calls, so it draws: the
  * game's DirectDraw goes there instead of softdd. */
+/* As it loads, the renderer patches the game's code to draw the ships, the HUD
+ * and the backdrops itself, but only in a process whose exe is named
+ * XWingAlliance.exe. That name is read from the loader's list of modules. */
+static char g_guest_exe[MAX_PATH];
+static void name_process_as_guest(void) {
+    typedef struct { LIST_ENTRY load, memory, init; void *base, *entry; ULONG size; UNICODE_STRING full, name; } module_t;
+    static WCHAR w[MAX_PATH];
+    module_t* exe = (module_t*)((PEB*)__readfsdword(0x30))->Ldr->InMemoryOrderModuleList.Flink;
+    exe = CONTAINING_RECORD(exe, module_t, memory);
+    MultiByteToWideChar(CP_ACP, 0, g_guest_exe, -1, w, MAX_PATH);
+    exe->full.Buffer = w;
+    exe->full.Length = (USHORT)(wcslen(w) * 2), exe->full.MaximumLength = exe->full.Length + 2;
+}
+
+static uint8_t* g_code_seen;             /* the game's code as code_watch last saw it; */
+static volatile LONG g_code_hold;        /* it waits while the renderer patches it */
+
 static HMODULE xwau_ddraw(void) {
     static HMODULE m;
     if (!m) {
         char path[MAX_PATH];
+        name_process_as_guest();
         GetFullPathNameA("ddraw.dll", MAX_PATH, path, NULL);   /* the working directory is the game folder */
+        g_code_hold = 1;
         m = LoadLibraryA(path);
+        /* its patches are hookbake's to make, not code_watch's to record: they hold this run's addresses */
+        if (g_code_seen) memcpy(g_code_seen, (void*)(uintptr_t)0x401000, 0x5A9000 - 0x401000);
+        g_code_hold = 0;
         printf("[host] renderer: %s %s\n", path, m ? "loaded" : "did not load");
+        GetModuleFileNameA(NULL, path, MAX_PATH);
+        printf("[host] this process is %s to it\n", path);
+        HMODULE fx = GetModuleHandleA("ddraw_effects.dll");
+        if (fx) printf("[host] %d direct calls from the renderer into the game\n", native32_direct_calls(fx));
     }
     return m;
 }
@@ -513,6 +540,9 @@ static void evq_push(DWORD dik, DWORD data) {
 }
 static volatile LONG g_cur_x = 320, g_cur_y = 240;
 static volatile DWORD g_button_until;
+/* 0 is "never pressed": a plain signed compare called every key held once the
+ * PC had been up 25 days (GetTickCount past 2^31). No hold is over an hour. */
+static int held(DWORD until, DWORD now) { return until && until - now - 1 < 3600000; }
 
 static const struct { const char* n; int dik, vk; } g_keynames[] = {
     { "esc", 0x01, VK_ESCAPE }, { "enter", 0x1C, VK_RETURN }, { "space", 0x39, VK_SPACE },
@@ -760,7 +790,7 @@ static DWORD WINAPI keys_thread(LPVOID unused) {
         HWND w = g_game_wnd;
         if (st->move) {
             g_cur_x = st->x, g_cur_y = st->y;
-            if (w) PostMessageA(w, WM_MOUSEMOVE, g_button_until - GetTickCount() < 3600000 ? MK_LBUTTON : 0, MAKELPARAM(st->x, st->y));
+            if (w) PostMessageA(w, WM_MOUSEMOVE, held(g_button_until, GetTickCount()) ? MK_LBUTTON : 0, MAKELPARAM(st->x, st->y));
             if (st->click == 2) {   /* held until a release step */
                 g_button_until = GetTickCount() + 3600000;
                 if (w) PostMessageA(w, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(st->x, st->y));
@@ -807,7 +837,7 @@ static void shim_GetKeyboardState(void) {
     else r = GetKeyboardState(b);
     DWORD now = GetTickCount();
     for (int i = 0; i < 256; i++)
-        if ((int)(g_vk_until[i] - now) > 0) b[i] |= 0x80;
+        if (held(g_vk_until[i], now)) b[i] |= 0x80;
     g_eax = r;
     g_esp += 4 + 1 * 4;
 }
@@ -865,10 +895,10 @@ static HRESULT WINAPI hook_GetDeviceState(void* dev, DWORD n, void* data) {
     if (g_scripted && hr == 0) memset(data, 0, n);
     if (n == 256) {
         for (int i = 0; i < 256; i++)
-            if ((int)(g_key_until[i] - now) > 0) b[i] = 0x80;
+            if (held(g_key_until[i], now)) b[i] = 0x80;
         if (g_scripted) hr = 0;
     } else if (n == 16 || n == 20) {          /* DIMOUSESTATE(2): lX lY lZ, buttons */
-        if ((int)(g_button_until - now) > 0) b[12] = 0x80;
+        if (held(g_button_until, now)) b[12] = 0x80;
         if (g_scripted) hr = 0;
     }
     return hr;
@@ -954,7 +984,7 @@ static void shim_DirectInputCreateA(void) {
 static int (**g_hooks)(int*);
 uint32_t g_hook_jump;
 
-static DWORD WINAPI code_watch(LPVOID snapshot);
+static DWORD WINAPI code_watch(LPVOID unused);
 
 /* hook_windowed drops DirectInput and zeroes the mouse whenever the game
  * window is not in front, which a test run's window seldom is: scripted, the
@@ -1024,9 +1054,9 @@ static void hooks_load(void) {
     printf("[hooks] %d functions in %d modules, %d direct calls into the game\n", fns, mods, fast);
     native32_veh_first();   /* the .NET hooks' runtime added its exception handler ahead of ours */
     /* the code as patched, before the game runs (code_watch) */
-    uint8_t* snapshot = malloc(0x5A9000 - 0x401000);
-    memcpy(snapshot, (void*)(uintptr_t)0x401000, 0x5A9000 - 0x401000);
-    CloseHandle(CreateThread(NULL, 0, code_watch, snapshot, 0, NULL));
+    g_code_seen = malloc(0x5A9000 - 0x401000);
+    memcpy(g_code_seen, (void*)(uintptr_t)0x401000, 0x5A9000 - 0x401000);
+    CloseHandle(CreateThread(NULL, 0, code_watch, NULL, 0, NULL));
 }
 
 /* Hooks also store into the game's code (a constant, a jump made unconditional).
@@ -1047,9 +1077,10 @@ static LRESULT CALLBACK xwau_wndproc(HWND h, UINT m, WPARAM w, LPARAM l) {
     return CallWindowProcA(g_xwau_proc, h, m, w, l);
 }
 
-static DWORD WINAPI code_watch(LPVOID snapshot) {
+static DWORD WINAPI code_watch(LPVOID unused) {
     const uint32_t lo = 0x401000, hi = 0x5A9000;
-    uint8_t* copy = snapshot;
+    uint8_t* copy = g_code_seen;
+    (void)unused;
     for (;;) {
         if (!g_xwau_proc && !g_fullscreen) {
             HWND w = NULL;
@@ -1064,7 +1095,7 @@ static DWORD WINAPI code_watch(LPVOID snapshot) {
             }
         }
         const uint8_t* now = (const uint8_t*)(uintptr_t)lo;
-        for (uint32_t i = 0; i < hi - lo; i++) {
+        for (uint32_t i = 0; i < hi - lo && !g_code_hold; i++) {
             if (now[i] == copy[i]) continue;
             uint32_t n = 1;
             while (i + n < hi - lo && n < 64 && now[i + n] != copy[i + n]) n++;

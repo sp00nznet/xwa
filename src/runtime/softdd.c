@@ -169,7 +169,11 @@ static Surf* surf_new(int w, int h, DWORD caps) {
         if (g_new_fmt->dwFlags & DDPF_PALETTEINDEXED8) s->bpp = 8;
     }
     s->pitch = (w * (s->bpp / 8) + 3) & ~3;
+    /* In software 3D the game draws a cockpit panel that ends 5 rows below the
+     * screen: on a real card that is more video memory. So are these rows. */
+    s->h = h + 16;
     s->hbm = CreateDIBSection(NULL, bmi_of(s), DIB_RGB_COLORS, (void**)&s->bits, NULL, 0);
+    s->h = h;
     if (!s->hbm) { fprintf(stderr, "[softdd] CreateDIBSection %dx%d failed\n", w, h); exit(5); }
     return s;
 }
