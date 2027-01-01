@@ -48,10 +48,10 @@ All notable changes to this project are documented here. The format follows
 - Launching a mission with "3D Hardware" off no longer crashes. The game draws
   a cockpit panel that ends 5 rows below the screen, which was video memory on
   a real card and is now spare rows in softdd's surfaces.
-- Relifted against pcrecomp main 6ab912a (sp00nznet/pcrecomp#398 and later). MSVC had thrown
-  away the code for table index 0, so turning "3D Hardware" off in Video
-  Options did not reach the renderer, and opening a mission briefing after
-  that crashed.
+- Relifted against pcrecomp main 6ab912a (sp00nznet/pcrecomp#398 and later).
+  MSVC had thrown away the code for table index 0, so turning "3D Hardware"
+  off in Video Options did not reach the renderer, and opening a mission
+  briefing after that crashed.
 - The game no longer thinks every key is held down on a PC that has been up
   for 25 to 50 days. The options menu closed by itself there.
 - XWAU build: XWAU's renderer now draws ships, lasers, HUD text and backdrops
